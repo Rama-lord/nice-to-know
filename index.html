@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Nur das eigene Skript, nur Abfragen an die GW2-API -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HItzxxYzZn3xHkZt0HrctbFNv9Lpp1jKViNCULlJ4SM='; style-src 'sha256-SApO3Q9qiXprkSdp6LkH8UpU+SKUjgJhpj7ELnSVq38='; connect-src https://api.guildwars2.com; img-src https://render.guildwars2.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oFo7bCcPMoPSKls5XY870SjalzgsYsTjxMF8a5qio8c='; style-src 'sha256-C1Pd2Jtn9u2lOUZQyczvpvn/M3pp04emuo2Z/mTv5a0='; connect-src https://api.guildwars2.com; img-src https://render.guildwars2.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -148,6 +148,15 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
 .zeilen .kreis.voll { background: #43b581; border-color: #43b581; }
 .zeilen em { color: #a5abb3; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+/* Handelsposten */
+.fortschritt.knapp { height: auto; min-height: 84px; padding-bottom: 10px; }
+.knapp p { flex-wrap: wrap; gap: 4px 12px; }
+.angebote li { padding: 5px 0; }
+.angebote .n { hyphens: auto; overflow-wrap: anywhere; }
+.angebote small { display: block; color: #a5abb3; font-size: 13.5px; }
+.angebote .gut { color: #43b581; }
+.angebote .achtung { color: #f0c667; }
+
 /* Wo liegt mein …? */
 #wonach { width: 100%; font-size: 17px; border-radius: 12px; padding: 13px 16px; margin-bottom: 12px; }
 #wonach:focus { outline: 1px solid #a5abb3; }
@@ -223,8 +232,8 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
   .menue a { padding: 7px 12px; font-size: 14px; }
 }
 @media (max-width: 760px) {
-  .menue { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-  .menue a { padding: 6px 0; text-align: center; }
+  .menue { flex-wrap: wrap; justify-content: center; gap: 2px; }
+  .menue a { padding: 6px 10px; }
   .oft .z span { font-size: 13px; }
   .orte li { grid-template-columns: 40px minmax(0, 1fr); }
   .orte li > :last-child { grid-column: 1 / -1; }
@@ -286,7 +295,8 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
     </label>
     <p class="klein" data-l="de">
       Benötigte Rechte: <b>account</b>, <b>inventories</b>, <b>characters</b>, <b>wallet</b>, <b>progression</b>,
-      <b>unlocks</b>. Mitglieder von [SOUL] sehen mit <b>guilds</b> auch die Gilden-Events. Einen Key erstellst du unter
+      <b>unlocks</b>. Für den Handel dazu <b>tradingpost</b>. Mitglieder von [SOUL] sehen mit <b>guilds</b> auch die
+      Gilden-Events. Einen Key erstellst du unter
       <a href="https://account.arena.net/applications" target="_blank"
         rel="noopener">account.arena.net/applications</a>.
       Er kann nur lesen und geht nur an die offizielle GW2-API (api.guildwars2.com).
@@ -294,7 +304,8 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
     </p>
     <p class="klein" data-l="en">
       Required permissions: <b>account</b>, <b>inventories</b>, <b>characters</b>, <b>wallet</b>, <b>progression</b>,
-      <b>unlocks</b>. With <b>guilds</b>, members of [SOUL] also see the guild events. Create a key at
+      <b>unlocks</b>. For trading also <b>tradingpost</b>. With <b>guilds</b>, members of [SOUL] also see the guild
+      events. Create a key at
       <a href="https://account.arena.net/applications" target="_blank"
         rel="noopener">account.arena.net/applications</a>.
       It is read-only and is only sent to the official GW2 API (api.guildwars2.com).
@@ -734,6 +745,17 @@ async function einmal(sammlung, schluessel, ids, lade) {
     neu.forEach(id => LAEUFT.set(schluessel(id), abfrage));
   }
   await Promise.all(ids.map(id => LAEUFT.get(schluessel(id))));
+}
+
+const NAMEN = new Map();  // ID → {name, bild}, null = kennt die API nicht
+
+// Beide Sprachen, weil viele englisch spielen
+async function holeNamen(ids) {
+  const [de, en] = await Promise.all(["de", "en"].map(sprache => details("items", ids, sprache)));
+  for (const id of ids) {
+    const x = en(id);
+    NAMEN.set(String(id), x?.name ? {name: [de(id)?.name || x.name, x.name], bild: x.icon} : null);
+  }
 }
 
 async function details(art, ids, sprache = T("de", "en")) {
@@ -1686,11 +1708,12 @@ function grosserTermin(t) {
     el("small", "", mitFokus(nameLink(t.karte), "karte"))), wp);
 }
 
+const uhrzeit = zeit => new Date(zeit).toLocaleTimeString(region(), {hour: "2-digit", minute: "2-digit"});
+
 function terminZeile(t) {
-  const um = new Date(Date.now() + t.in * MINUTE).toLocaleTimeString(region(), {hour: "2-digit", minute: "2-digit"});
   const waehle = waehler(() => { TERMIN = {name: t.name[1], bis: Date.now() + (t.in + NOCH_DABEI) * MINUTE}; });
   return mitFokus(knopf("", waehle, bild(t.bild), el("span", "n", wort(t.name)),
-    el("em", "", t.in <= 0 ? T("läuft", "now") : um)), t.name[1]);
+    el("em", "", t.in <= 0 ? T("läuft", "now") : uhrzeit(Date.now() + t.in * MINUTE))), t.name[1]);
 }
 
 function zeichneKarten() {
@@ -1702,6 +1725,159 @@ function zeichneKarten() {
 
 // läuft alle 30 s
 const zeichneHeute = () => ansicht().id === "heute" && zeichneKarten();
+
+// --- Handelsposten ---
+// Lädt jede Minute neu, solange man zusieht. Gespeichert wird davon nichts.
+const ANGEBOTE = {  // sells und buys heißen sie in der API
+  sells: {titel: ["Verkäufe", "Selling"], summe: ["im Verkauf", "for sale"],
+    bester: ["bester Preis", "best price"], hinten: ["unterboten um", "undercut by"]},
+  buys: {titel: ["Käufe", "Buying"], summe: ["geboten", "in orders"],
+    bester: ["höchstes Gebot", "highest bid"], hinten: ["überboten um", "outbid by"]},
+};
+const JE_KARTE = {offen: 4, insgesamt: 5};  // der Rest auf Klick
+let HANDEL = null, HANDEL_LAEDT = null;
+let HANDEL_UM = 0;  // da kam die letzte Antwort
+const ALLE_ANGEBOTE = new Set();
+
+async function frischeHandel() {
+  const zuSehen = ansicht().id === "handel" && !document.hidden;
+  const frisch = Math.abs(Date.now() - HANDEL_UM) < MINUTE;  // abs, falls die Uhr verstellt war
+  if (!zuSehen || frisch || HANDEL_LAEDT || !A?.rechte.includes("tradingpost")) return;
+  const abfrage = HANDEL_LAEDT = ladeHandel(KEY);
+  const neu = await abfrage.catch(() => null);
+  if (abfrage !== HANDEL_LAEDT) return;  // Key inzwischen gelöscht oder gewechselt
+  HANDEL_LAEDT = null;
+  HANDEL_UM = Date.now();
+  HANDEL = neu || {...HANDEL, fehler: true};  // der letzte Stand bleibt mit seiner Uhrzeit stehen
+  zeichneStand();
+  zeichneHandel();
+}
+
+const zeichneHandel = () => ansicht().id === "handel" && zeichneKarten();
+
+async function ladeHandel(key) {
+  const frage = pfad => hole(`commerce/transactions/${pfad}?page_size=${JE_ABFRAGE}`, key);
+  const [box, verkauf, verkauft, kauf, gekauft] = await Promise.all([hole("commerce/delivery", key),
+    frage("current/sells"), frage("history/sells"), frage("current/buys"), frage("history/buys")]);
+  const stand = {
+    zeit: new Date(), sells: angebote(verkauf, verkauft), buys: angebote(kauf, gekauft), preise: new Map(),
+    geld: box.coins, stueck: box.items.reduce((summe, x) => summe + x.count, 0),
+  };
+  await Promise.race([Promise.all(ladeDazu(stand)), warte(3000)]);  // hängt davon etwas, kommt es nach
+  return stand;
+}
+
+// Marktpreise und Namen. Fehlt davon etwas, steht der Rest trotzdem da.
+function ladeDazu(stand) {
+  const {sells, buys} = stand, laufend = [...sells.offen, ...buys.offen];
+  const alle = [...laufend, ...sells.erledigt, ...buys.erledigt];
+  return [
+    oeffentlich("commerce/prices", laufend.map(r => r.id))
+      .then(antwort => { stand.preise = new Map(antwort.map(p => [p.id, p])); }),
+    holeNamen(alle.map(r => r.id)),
+  ].map(abfrage => abfrage.catch(() => {}).then(zeichneHandel));
+}
+
+// Ein Teilverkauf hat Gegenstand, Preis und Einstellzeit mit seinem Angebot gemeinsam
+const zumAngebot = e => `${e.item_id} ${e.price} ${e.created}`;
+
+function angebote(offen, vorbei) {
+  const laufend = new Set(offen.map(zumAngebot)), laeuft = e => laufend.has(zumAngebot(e));
+  const jung = e => Date.now() - Date.parse(e.purchased) < TAG;
+  const gekuerzt = eintraege => eintraege.length >= JE_ABFRAGE;
+  return {
+    offen: zusammen([...offen, ...vorbei.filter(laeuft)], e => `${e.item_id} ${e.price}`),
+    erledigt: zusammen(vorbei.filter(e => !laeuft(e) && jung(e)), e => e.item_id),
+    mehr: gekuerzt(offen),
+    // Teilverkäufe von davor können fehlen, die API kennt nur 90 Tage
+    ab: gekuerzt(vorbei) ? vorbei.at(-1).purchased : new Date(Date.now() - 90 * TAG).toISOString(),
+  };
+}
+
+// Eine Zeile je Schlüssel, die neueste Bewegung steht oben. da = schon verkauft oder gekauft, offen = noch nicht
+function zusammen(eintraege, schluessel) {
+  const reihen = new Map();
+  for (const e of eintraege) {
+    const {item_id: id, price, quantity, created, purchased} = e;
+    const r = reihen.get(schluessel(e)) || {id, preise: [], da: 0, offen: 0, seit: created, zuletzt: created};
+    reihen.set(schluessel(e), r);
+    r.preise.push(price);
+    r[purchased ? "da" : "offen"] += quantity;
+    if (created < r.seit) r.seit = created;
+    if ((purchased || created) > r.zuletzt) r.zuletzt = purchased || created;
+  }
+  return [...reihen.values()].sort((a, b) => b.zuletzt.localeCompare(a.zuletzt));
+}
+
+function handel() {
+  if (!A.rechte.includes("tradingpost")) return ohneRecht("tradingpost");
+  if (!HANDEL) return el("div", "karten", laedtNoch());
+  if (!HANDEL.zeit) return el("div", "karten",
+    hinweis("Gerade keine Antwort, neuer Versuch in einer Minute.", "No response, trying again in a minute."));
+  const karten = zweiKarten(handelskarte("sells"), handelskarte("buys"));
+  karten.classList.toggle("lang", ALLE_ANGEBOTE.size > 0);
+  return karten;
+}
+
+function handelskarte(art) {
+  const {offen, erledigt, mehr} = HANDEL[art], alles = [...offen, ...erledigt];
+  const wert = offen.reduce((summe, r) => summe + r.preise[0] * r.offen, 0);
+  const reihen = ALLE_ANGEBOTE.has(art) || alles.length <= JE_KARTE.insgesamt + 1 ? alles  // nie nur eine verstecken
+    : [...offen.slice(0, JE_KARTE.offen), ...erledigt].slice(0, JE_KARTE.insgesamt);
+  return [
+    kartenkopf(wort(ANGEBOTE[art].titel)),
+    el("div", "fortschritt knapp", el("p", "",
+      el("b", "", betrag(wert), mehr && "+", " ", el("span", "", wort(ANGEBOTE[art].summe))), abholbar(art))),
+    el("ul", "zeilen angebote", reihen.map(r => handelszeile(art, r))),
+    reihen.length < alles.length && alleZeigen(() => { ALLE_ANGEBOTE.add(art); }),
+  ];
+}
+
+function abholbar(art) {
+  const {geld, stueck} = HANDEL;
+  const was = art === "sells" ? geld > 0 && betrag(geld)
+    : stueck > 0 && T(`${zahl(stueck)} Stück`, `${zahl(stueck)} ${stueck === 1 ? "item" : "items"}`);
+  return was && el("span", "chip f", T(`${was} abholen`, `pick up ${was}`));
+}
+
+function handelszeile(art, r) {
+  const x = NAMEN.get(String(r.id)), text = x ? wort(x.name) : String(r.id);
+  const dazu = r.offen ? marktlage(art, r) : wann(r.zuletzt);
+  return el("li", "", bild(x?.bild),
+    el("div", "n", mitFokus(link(text, wikiSuche(text)), `${art} ${r.id} ${r.offen ? r.preise[0] : "erledigt"}`),
+      el("small", "", spanne(r.preise), dazu && [" · ", dazu])),
+    el("em", r.offen ? "" : "gut", menge(art, r)));
+}
+
+function menge(art, {da, offen, seit}) {
+  const {ab} = HANDEL[art];
+  if (!offen) return `✓ ${zahl(da)}${Date.now() - Date.parse(ab) < TAG ? "+" : ""}`;
+  if (seit < ab) return T(`noch ${zahl(offen)}`, `${zahl(offen)} left`);
+  return `${zahl(da)} / ${zahl(da + offen)}`;
+}
+
+function marktlage(art, {id, preise: [eigener]}) {
+  const {bester, hinten} = ANGEBOTE[art], markt = HANDEL.preise.get(id)?.[art]?.unit_price;
+  if (!markt) return "";
+  const abstand = art === "sells" ? eigener - markt : markt - eigener;
+  if (abstand <= 0) return wort(bester);
+  const auchVonMir = HANDEL[art].offen.some(r => r.id === id && r.preise[0] === markt);
+  return !auchVonMir && el("span", "achtung", `${wort(hinten)} ${preisText(abstand)}`);
+}
+
+// Fertiges ist höchstens einen Tag alt
+const wann = zeit => (new Date(zeit).getDate() === new Date().getDate() ? "" : T("gestern ", "yesterday "))
+  + uhrzeit(zeit);
+const betrag = k => k < 1e4 ? preisText(k) : gold(k);
+const spanne = preise =>
+  [...new Set([Math.min(...preise), Math.max(...preise)].map(preisText))].join(T(" bis ", " to "));
+
+// Die zwei größten Einheiten, abgeschnitten, damit man den Preis aus dem Spiel wiedererkennt
+function preisText(k) {
+  const einheiten = [[Math.floor(k / 1e4), "g"], [Math.floor(k / 100) % 100, "s"], [k % 100, "c"]];
+  const erste = einheiten.findIndex(([n]) => n > 0);
+  return einheiten.slice(erste, erste + 2).filter(([n]) => n > 0).map(([n, art]) => zahl(n) + art).join(" ") || "0g";
+}
 
 // --- Hall of Monuments ---
 // Ein Ziel ist in D [Erfolg, Ziel, Anzahl, deutsch, englisch, wo gezählt wird, wenn nicht beim Erfolg],
@@ -1776,25 +1952,20 @@ function stufenZeile([ab, lohn]) {
 // --- Wo liegt mein …? ---
 const HOECHSTENS = {treffer: 8, verstreut: 4, orte: 4};  // der Rest auf Klick
 const SUCHTEILE = ["lager", "bank", "geteilt", "chars", "kammer"];
-const NAMEN = new Map();  // ID → {name, bild}, null = kennt die API nicht
 let NAMEN_FEHLEN = false, WONACH = "", ALLE_FUNDE = false;
 
 const mitMaus = () => matchMedia("(hover: hover)").matches;
 const glatt = text => text.toLowerCase().replace(/’/g, "'");  // iPhones tippen ’
 const ohneNamen = () => A.orte.flatMap(ort => Object.keys(ort.inv)).filter(id => !NAMEN.has(id));
 
-// Erst für die Suche, manche haben Tausende Gegenstände. Beide Sprachen, weil viele englisch spielen.
+// Erst für die Suche, manche haben Tausende Gegenstände.
 // Klappt es nicht, erst beim nächsten Öffnen oder Abgleich nochmal.
 async function ladeNamen() {
   if (NAMEN_FEHLEN) return;
   const ids = ohneNamen(), key = KEY;
   if (!ids.length) return;
   try {
-    const [de, en] = await Promise.all(["de", "en"].map(sprache => details("items", ids, sprache)));
-    for (const id of ids) {
-      const x = en(id);
-      NAMEN.set(id, x?.name ? {name: [de(id)?.name || x.name, x.name], bild: x.icon} : null);
-    }
+    await holeNamen(ids);
   } catch { NAMEN_FEHLEN = key === KEY; }  // sonst gehört der Fehler zum vorigen Account
   zeichneFunde();
 }
@@ -1968,6 +2139,7 @@ function spiel(s) {
 // --- Seite ---
 const ABSCHNITTE = [
   {id: "heute", menue: ["Heute", "Today"], titel: ["Heute", "Today"], inhalt: heute},
+  {id: "handel", menue: ["Handel", "Trading"], titel: ["Handelsposten", "Trading Post"], inhalt: handel},
   {id: "gamble", menue: ["Gamble", "Gamble"], titel: ["Gamble", "Gamble"], inhalt: gamble},
   {id: "legendarys", menue: ["Legendarys", "Legendaries"], titel: ["Legendarys", "Legendaries"], inhalt: () =>
     !A.rechte.includes("inventories") ? ohneRecht("inventories") : laedt("lager", "bank") ? laedtNoch() : legendarys()},
@@ -1986,14 +2158,21 @@ const ohneRecht = recht => hinweis(`Dafür fehlt deinem Key das Recht „${recht
 const erfolgeFehlen = () => hinweis("Die Erfolge konnte ich gerade nicht laden, bitte später nochmal.",
   "Achievements could not be loaded right now, please try again later.");
 
+function zeichneStand() {
+  if (!A) return fuelle($("stand"), T(
+    "Was heute ansteht, wie deine Käufe und Verkäufe laufen, wie oft du Ekto gamblen kannst, wie weit deine "
+      + "Legendarys und Monumente sind, welche Erfolge fast fertig sind und wo deine Sachen liegen.",
+    "What is up today, how your trades are going, how often you can gamble Ectos, how far along your legendaries "
+      + "and monuments are, which achievements are almost done, and where your things are."));
+  const live = ansicht().id === "handel" && HANDEL?.zeit;
+  const zeit = (live || A.zeit).toLocaleString(region(), {...tagUndMonat(), hour: "2-digit", minute: "2-digit"});
+  fuelle($("stand"), T(`Stand ${zeit} Uhr`, `As of ${zeit}`), live && (HANDEL.fehler
+    ? T(", gerade keine Antwort", ", no response right now") : T(", jede Minute neu", ", updated every minute")));
+}
+
 // Aufgeklappte Wege und der Cursor in der Suche bleiben, wo sie sind
 function zeichne() {
-  const zeit = A?.zeit.toLocaleString(region(), {...tagUndMonat(), hour: "2-digit", minute: "2-digit"});
-  $("stand").textContent = A ? T(`Stand ${zeit} Uhr`, `As of ${zeit}`) : T(
-    "Was heute ansteht, wie oft du Ekto gamblen kannst, wie weit deine Legendarys und Monumente sind, "
-      + "welche Erfolge fast fertig sind und wo deine Sachen liegen.",
-    "What is up today, how often you can gamble Ectos, how far along your legendaries and monuments are, "
-      + "which achievements are almost done, and where your things are.");
+  zeichneStand();
   $("titel").textContent = A ? wort(ansicht().titel) : "Nice to know";
   if (!A) return fuelle($("inhalt"));
 
@@ -2005,6 +2184,7 @@ function zeichne() {
     if (oberste) OFFEN.add(oberste.id);
   }
   const jetzt = ansicht();
+  if (jetzt.id === "handel") frischeHandel();
   if (jetzt.id === "wo") {
     ladeNamen();  // jede Antwort kann neue Gegenstände bringen
     if (document.activeElement?.id === "wonach") return zeichneFunde();  // wer gerade tippt, behält sein Feld
@@ -2097,6 +2277,9 @@ function vergissAccount() {
   A = KEY = ERF = null;
   WONACH = "";
   ALLE_FUNDE = false;
+  HANDEL = HANDEL_LAEDT = null;
+  HANDEL_UM = 0;
+  ALLE_ANGEBOTE.clear();
   zeige();
 }
 
@@ -2175,6 +2358,8 @@ function starte() {
   });
   zeichne();
   setInterval(zeichneHeute, 30 * 1000);
+  setInterval(frischeHandel, 10 * 1000);
+  document.addEventListener("visibilitychange", frischeHandel);
   if (!bekannt) return;
   $("keybox").open = false;
   abgleichen(true);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Nur das eigene Skript, nur Abfragen an die GW2-API -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zr1LVylXHHGaCzX8sUQkmtoWgHSmuy3LhUIQ2c3a/04='; style-src 'sha256-7x9Lnherd09hcmQQxNsrfB1nLRx6rH2RTY3fSmIaFjw='; connect-src https://api.guildwars2.com; img-src https://render.guildwars2.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HItzxxYzZn3xHkZt0HrctbFNv9Lpp1jKViNCULlJ4SM='; style-src 'sha256-SApO3Q9qiXprkSdp6LkH8UpU+SKUjgJhpj7ELnSVq38='; connect-src https://api.guildwars2.com; img-src https://render.guildwars2.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -148,6 +148,14 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
 .zeilen .kreis.voll { background: #43b581; border-color: #43b581; }
 .zeilen em { color: #a5abb3; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+/* Wo liegt mein …? */
+#wonach { width: 100%; font-size: 17px; border-radius: 12px; padding: 13px 16px; margin-bottom: 12px; }
+#wonach:focus { outline: 1px solid #a5abb3; }
+.fund { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 2px 14px;
+  align-items: center; padding: 7px 0; overflow-wrap: anywhere; }
+.liegt span { display: inline-block; }
+.liegt summary { cursor: pointer; color: #a5abb3; }
+
 /* Gamble */
 .oft { display: flex; gap: 6px 22px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid #3a3d43;
   margin-bottom: 12px; padding-bottom: 12px; }
@@ -211,13 +219,12 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
 
 @media (max-width: 900px) {  /* Menü nach oben */
   .seite { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .menue { display: flex; top: 0; z-index: 1; background: #1e1f22; overflow-x: auto; margin: 0 -20px;
-    padding: 8px 20px; }
-  .menue a { white-space: nowrap; padding: 7px 12px; font-size: 14px; }
+  .menue { display: flex; top: 0; z-index: 1; background: #1e1f22; margin: 0 -20px; padding: 8px 20px; }
+  .menue a { padding: 7px 12px; font-size: 14px; }
 }
 @media (max-width: 760px) {
-  .menue { gap: 0; padding: 8px 12px; }
-  .menue a { padding: 7px 8px; }
+  .menue { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+  .menue a { padding: 6px 0; text-align: center; }
   .oft .z span { font-size: 13px; }
   .orte li { grid-template-columns: 40px minmax(0, 1fr); }
   .orte li > :last-child { grid-column: 1 / -1; }
@@ -232,6 +239,8 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
   .gross { gap: 14px; }
   .gross strong { font-size: 17px; }
   .gross > .i { width: 60px; height: 60px; border-radius: 14px; }
+  .fund { grid-template-columns: minmax(0, 1fr); hyphens: auto; }
+  .liegt { color: #a5abb3; font-size: 13.5px; }
   .erf { grid-template-columns: 1fr; gap: 4px; }
   .erf .r { text-align: left; }
 }
@@ -727,8 +736,8 @@ async function einmal(sammlung, schluessel, ids, lade) {
   await Promise.all(ids.map(id => LAEUFT.get(schluessel(id))));
 }
 
-async function details(art, ids) {
-  const sprache = T("de", "en"), schluessel = id => `${sprache}/${art}/${id}`;
+async function details(art, ids, sprache = T("de", "en")) {
+  const schluessel = id => `${sprache}/${art}/${id}`;
   await einmal(GELESEN, schluessel, ids, async neu => {
     for (const x of await oeffentlich(`${art}?lang=${sprache}`, neu)) GELESEN.set(schluessel(x.id), x);
   });
@@ -778,9 +787,9 @@ const istRunde = x => Array.isArray(x?.objectives) && Number.isInteger(x.meta_pr
 // passt = prüft die Antwort, ohne muss es eine Liste sein
 const TEILE = {
   lager: {pfad: "account/materials", rechte: ["inventories"], name: ["Materiallager", "Material Storage"]},
-  bank: {pfad: "account/bank", rechte: ["inventories"], name: ["Bank", "bank"]},
+  bank: {pfad: "account/bank", rechte: ["inventories"], name: ["Bank", "Bank"]},
   geteilt: {pfad: "account/inventory", rechte: ["inventories"],
-    name: ["gemeinsame Inventarplätze", "shared inventory slots"]},
+    name: ["Gemeinsame Inventarplätze", "Shared Inventory Slots"]},
   geld: {pfad: "account/wallet", rechte: ["wallet"], name: ["Währungen", "currencies"]},
   erfolge: {pfad: "account/achievements", rechte: ["progression"], name: ["Erfolge", "achievements"]},
   kammer: {pfad: "account/legendaryarmory", rechte: ["inventories", "unlocks"],
@@ -859,21 +868,32 @@ const unbekannt = konto => [...konto.offen.keys()].filter(teil => !konto.bekannt
 // PoF enthält HoT, die API nennt oft nur PoF
 const zugangAus = liste => new Set(liste.includes("PathOfFire") ? [...liste, "HeartOfThorns"] : liste);
 
+function zaehle(paare) {
+  const inv = {};
+  for (const [id, n] of paare) if (id && n) inv[id] = (inv[id] || 0) + n;
+  return inv;
+}
+const zaehlePlaetze = plaetze => zaehle(plaetze.filter(Boolean).map(({id, count}) => [id, count]));  // null = leer
+
+// fest = angelegt, zählt nicht als verstreut
+const lagerorte = roh => [
+  ...["lager", "bank", "geteilt"].map(teil => ({name: TEILE[teil].name, inv: zaehlePlaetze(roh[teil])})),
+  ...roh.chars.flatMap(({name, inv, an}) => [
+    {name: [name, name], inv},
+    {name: [`${name} (Ausrüstung)`, `${name} (equipment)`], inv: zaehle(an.map(id => [id, 1])), fest: true},
+  ]),
+];
+
 function werteAus(konto) {
-  const {roh} = konto, inv = {};
-  const plus = (id, n) => { if (id && n) inv[id] = (inv[id] || 0) + n; };
-  for (const e of [...roh.lager, ...roh.bank, ...roh.geteilt]) if (e) plus(e.id, e.count);
-  for (const c of roh.chars) {
-    for (const [id, n] of Object.entries(c.inv)) plus(id, n);
-    for (const id of c.an) plus(id, 1);
-  }
+  const {roh} = konto, orte = lagerorte(roh), kammer = zaehlePlaetze(roh.kammer);
   const haupt = [...roh.chars].sort((a, b) => b.alter - a.alter)[0];  // der meistgespielte bestimmt die Rüstungsklasse
   return {
-    rechte: konto.rechte, laedt: unbekannt(konto), nicht: [...konto.nicht], inv,
+    rechte: konto.rechte, laedt: unbekannt(konto), nicht: [...konto.nicht],
+    inv: zaehle(orte.flatMap(ort => Object.entries(ort.inv))), kammer,
+    orte: [...orte, {name: TEILE.kammer.name, inv: kammer, fest: true}],
     zeit: new Date(konto.zeit || Date.now()), gefragt: konto.gefragt,
     geld: Object.fromEntries(roh.geld.map(g => [g.id, g.value])),
     erf: new Map(roh.erfolge.map(e => [e.id, e])),
-    kammer: Object.fromEntries(roh.kammer.map(e => [e.id, e.count])),
     rezepte: new Set(roh.rezepte),
     meister: Object.fromEntries(roh.meister.map(m => [m.id, (m.level || 0) + 1])),
     klasse: haupt ? RUESTUNG[haupt.beruf] : null,
@@ -1753,6 +1773,129 @@ function stufenZeile([ab, lohn]) {
     el("span", "n", lohn.map(wort).join(", ")), el("em", "", T(`ab ${ab}`, `at ${ab}`)));
 }
 
+// --- Wo liegt mein …? ---
+const HOECHSTENS = {treffer: 8, verstreut: 4, orte: 4};  // der Rest auf Klick
+const SUCHTEILE = ["lager", "bank", "geteilt", "chars", "kammer"];
+const NAMEN = new Map();  // ID → {name, bild}, null = kennt die API nicht
+let NAMEN_FEHLEN = false, WONACH = "", ALLE_FUNDE = false;
+
+const mitMaus = () => matchMedia("(hover: hover)").matches;
+const glatt = text => text.toLowerCase().replace(/’/g, "'");  // iPhones tippen ’
+const ohneNamen = () => A.orte.flatMap(ort => Object.keys(ort.inv)).filter(id => !NAMEN.has(id));
+
+// Erst für die Suche, manche haben Tausende Gegenstände. Beide Sprachen, weil viele englisch spielen.
+// Klappt es nicht, erst beim nächsten Öffnen oder Abgleich nochmal.
+async function ladeNamen() {
+  if (NAMEN_FEHLEN) return;
+  const ids = ohneNamen(), key = KEY;
+  if (!ids.length) return;
+  try {
+    const [de, en] = await Promise.all(["de", "en"].map(sprache => details("items", ids, sprache)));
+    for (const id of ids) {
+      const x = en(id);
+      NAMEN.set(id, x?.name ? {name: [de(id)?.name || x.name, x.name], bild: x.icon} : null);
+    }
+  } catch { NAMEN_FEHLEN = key === KEY; }  // sonst gehört der Fehler zum vorigen Account
+  zeichneFunde();
+}
+
+function woLiegt() {
+  if (!A.rechte.includes("inventories")) return ohneRecht("inventories");
+  const feld = mit(el("input"), {
+    type: "search", id: "wonach", value: WONACH, autocomplete: "off", spellcheck: false, enterkeyhint: "done",
+    "aria-label": T("Gegenstand suchen", "Search items"),
+    placeholder: `${T("Name, z. B.", "Name, e.g.")} ${name(MYSTISCHE_MUENZE)}`,
+  });
+  feld.addEventListener("input", () => {
+    WONACH = feld.value;
+    ALLE_FUNDE = false;
+    zeichneFunde();
+  });
+  // schließt am Handy die Tastatur, sonst sieht man kaum etwas von der Liste
+  feld.addEventListener("keydown", e => { if (e.key === "Enter" && !mitMaus()) feld.blur(); });
+  return el("section", "kasten", feld, mit(el("div", "", funde()), {id: "funde"}));
+}
+
+function zeichneFunde() {
+  if ($("funde")) fuelle($("funde"), funde());
+}
+
+// Was gleich heißt und gleich aussieht, steht nur einmal da
+function gegenstaende() {
+  const alle = new Map();
+  for (const ort of A.orte) {
+    for (const [id, n] of Object.entries(ort.inv)) {
+      const x = NAMEN.get(id);
+      if (!x) continue;
+      const gleich = `${x.name[1]} ${x.bild}`;
+      if (!alle.has(gleich)) alle.set(gleich, {...x, n: 0, orte: new Map()});
+      const ding = alle.get(gleich);
+      ding.n += n;
+      ding.orte.set(ort, (ding.orte.get(ort) || 0) + n);
+    }
+  }
+  return [...alle.values()];
+}
+
+const nachName = (a, b) => wort(a.name).localeCompare(wort(b.name));
+
+function verstreut() {
+  const lose = ding => [...ding.orte.keys()].filter(ort => !ort.fest).length;
+  return gegenstaende().filter(ding => lose(ding) > 1).sort((a, b) => lose(b) - lose(a) || nachName(a, b));
+}
+
+// Zuerst was so anfängt, dann Wortanfänge, dann der Rest
+function treffer(woerter) {
+  const [erstes] = woerter;
+  const rang = text => !woerter.every(teil => text.includes(teil)) ? Infinity
+    : text.startsWith(erstes) ? 0 : text.includes(` ${erstes}`) ? 1 : 2;
+  return gegenstaende().map(ding => ({...ding, rang: Math.min(...ding.name.map(text => rang(glatt(text))))}))
+    .filter(ding => ding.rang < Infinity).sort((a, b) => a.rang - b.rang || nachName(a, b));
+}
+
+function funde() {
+  const woerter = glatt(WONACH).split(/\s+/).filter(Boolean);
+  const [alle, anzahl] = woerter.length ? [treffer(woerter), HOECHSTENS.treffer]
+    : [verstreut(), HOECHSTENS.verstreut];
+  const dazu = fundHinweis(woerter.length > 0, alle.length > 0);
+  const zeigeAlle = () => {
+    ALLE_FUNDE = true;
+    zeichneFunde();
+  };
+  return [
+    !woerter.length && alle.length > 0 && kartenkopf(T("An mehreren Orten", "In several places")),
+    el("ul", "zeilen", alle.slice(0, ALLE_FUNDE ? alle.length : anzahl).map(fundZeile)),
+    !ALLE_FUNDE && alle.length > anzahl
+      && knopf("mehr", zeigeAlle, T(`Alle ${zahl(alle.length)} zeigen`, `Show all ${zahl(alle.length)}`)),
+    dazu && el("p", "leer", dazu),
+  ];
+}
+
+// „Nichts gefunden“ nur, wenn von allen Orten ein Stand da ist
+function fundHinweis(gesucht, gefunden) {
+  const offen = ohneNamen().length > 0;
+  if (offen && NAMEN_FEHLEN) return T("Die Namen konnte ich gerade nicht laden, bitte später nochmal.",
+    "The names could not be loaded right now, please try again later.");
+  if (gefunden) return "";
+  if (offen || laedt(...SUCHTEILE)) return laedtText();
+  if (!gesucht) return "";
+  return SUCHTEILE.every(teil => darf(teil) && !A.nicht.includes(teil)) ? T("Nichts gefunden.", "Nothing found.")
+    : T("Nicht gefunden, aber es ist nicht alles geladen.", "Not found, but not everything is loaded.");
+}
+
+function fundZeile(ding) {
+  const text = wort(ding.name), orte = [...ding.orte].sort(([, a], [, b]) => b - a);
+  const stelle = ([ort, n], i, liste) => [
+    el("span", "", wort(ort.name), orte.length > 1 && ` ${zahl(n)}`, i < liste.length - 1 && " ·"), " "];
+  const sichtbar = orte.length > HOECHSTENS.orte + 1 ? HOECHSTENS.orte : orte.length;  // nie „1 weitere“
+  const rest = orte.slice(sichtbar);
+  return el("li", "", bild(ding.bild),
+    el("div", "fund", el("div", "", link(text, wikiSuche(text))),
+      el("div", "liegt", orte.slice(0, sichtbar).map(stelle), rest.length > 0 && el("details", "",
+        el("summary", "", T(`${rest.length} weitere`, `${rest.length} more`)), rest.map(stelle)))),
+    el("em", "", ding.n > 1 && zahl(ding.n)));
+}
+
 // --- Gamble ---
 // gerechnet nur mit dem großen Einsatz
 const EINSATZ = {ekto: 250, muenze: 100 * 1e4};
@@ -1832,6 +1975,7 @@ const ABSCHNITTE = [
     titel: ["Erfolge auf der Zielgeraden", "Achievements within reach"], inhalt: erfolge},
   {id: "monumente", menue: ["Monumente", "Monuments"], titel: ["Halle der Monumente", "Hall of Monuments"],
     inhalt: monumente},
+  {id: "wo", menue: ["Suche", "Search"], titel: ["Wo liegt mein …?", "Where is my …?"], inhalt: woLiegt},
 ];
 
 const laedt = (...teile) => teile.some(teil => A.laedt.includes(teil));
@@ -1846,10 +1990,10 @@ const erfolgeFehlen = () => hinweis("Die Erfolge konnte ich gerade nicht laden, 
 function zeichne() {
   const zeit = A?.zeit.toLocaleString(region(), {...tagUndMonat(), hour: "2-digit", minute: "2-digit"});
   $("stand").textContent = A ? T(`Stand ${zeit} Uhr`, `As of ${zeit}`) : T(
-    "Was heute ansteht, wie oft du Ekto gamblen kannst, wie weit deine Legendarys und Monumente sind "
-      + "und welche Erfolge fast fertig sind.",
+    "Was heute ansteht, wie oft du Ekto gamblen kannst, wie weit deine Legendarys und Monumente sind, "
+      + "welche Erfolge fast fertig sind und wo deine Sachen liegen.",
     "What is up today, how often you can gamble Ectos, how far along your legendaries and monuments are, "
-      + "and which achievements are almost done.");
+      + "which achievements are almost done, and where your things are.");
   $("titel").textContent = A ? wort(ansicht().titel) : "Nice to know";
   if (!A) return fuelle($("inhalt"));
 
@@ -1861,12 +2005,15 @@ function zeichne() {
     if (oberste) OFFEN.add(oberste.id);
   }
   const jetzt = ansicht();
+  if (jetzt.id === "wo") {
+    ladeNamen();  // jede Antwort kann neue Gegenstände bringen
+    if (document.activeElement?.id === "wonach") return zeichneFunde();  // wer gerade tippt, behält sein Feld
+  }
   const menue = ABSCHNITTE.map(a => mit(el("a", a === jetzt ? "an" : "", wort(a.menue)),
     {href: `#${a.id}`, "aria-current": a === jetzt && "page"}));
   fuelle($("inhalt"), el("div", "seite",
     mit(el("nav", "menue", menue), {"aria-label": T("Abschnitte", "Sections")}),
     el("div", "", jetzt.inhalt())));
-  zeigeMenuepunkt();
   klappe();
   for (const weg of document.querySelectorAll(".weg")) weg.open = wege.includes(weg.dataset.weg);
   if (marke && $("suche")) {
@@ -1877,16 +2024,12 @@ function zeichne() {
 
 const ansicht = () => ABSCHNITTE.find(a => location.hash === `#${a.id}`) || ABSCHNITTE[0];
 
-// am Handy ist das Menü breiter als der Bildschirm
-function zeigeMenuepunkt() {
-  const menue = document.querySelector(".menue"), an = menue.querySelector(".an");
-  menue.scrollLeft = an.offsetLeft - (menue.clientWidth - an.offsetWidth) / 2;
-}
-
 function wechsleAnsicht() {
   const imMenue = document.activeElement?.closest(".menue");
+  NAMEN_FEHLEN = false;
   zeichne();
-  if (imMenue) document.querySelector(".menue .an")?.focus({preventScroll: true});
+  const feld = mitMaus() && $("wonach");  // am Handy ginge gleich die Tastatur auf
+  if (imMenue) (feld || document.querySelector(".menue .an"))?.focus({preventScroll: true});
   if ($("inhalt").getBoundingClientRect().top < 0) $("inhalt").scrollIntoView();
 }
 
@@ -1920,6 +2063,7 @@ async function abgleichen(vonSelbst = false) {
   if (key !== KEY) vergissAccount();
   if (!key) return beendeAbgleich();
   const gilt = beginneAbgleich();
+  NAMEN_FEHLEN = false;
   sag(() => T("Frage die GW2-API ab …", "Asking the GW2 API …"));
   try {
     const konto = zeigeGemerktes(key);
@@ -1951,6 +2095,8 @@ function brichAb(e) {
 
 function vergissAccount() {
   A = KEY = ERF = null;
+  WONACH = "";
+  ALLE_FUNDE = false;
   zeige();
 }
 
@@ -2023,7 +2169,10 @@ function luecken({rechte, nicht}) {
 function starte() {
   window.addEventListener("hashchange", wechsleAnsicht);
   const bekannt = richteKeyFeldEin(abgleichen);
-  richteSpracheEin(zeige);
+  richteSpracheEin(() => {
+    $("wonach")?.blur();  // manche Browser lassen den Fokus im Feld, dann bliebe das Menü in der alten Sprache
+    zeige();
+  });
   zeichne();
   setInterval(zeichneHeute, 30 * 1000);
   if (!bekannt) return;

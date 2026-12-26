@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Nur das eigene Skript, nur Abfragen an die GW2-API -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oFo7bCcPMoPSKls5XY870SjalzgsYsTjxMF8a5qio8c='; style-src 'sha256-C1Pd2Jtn9u2lOUZQyczvpvn/M3pp04emuo2Z/mTv5a0='; connect-src https://api.guildwars2.com; img-src https://render.guildwars2.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-96dQ4ukfFXCWf9fEXSUlKFhE+m35+koTr023MOra5k4='; style-src 'sha256-Qex0a+lH4Q7pmerR1WcXUJagAiJm/ooQZyrA9buXxuM='; connect-src https://api.guildwars2.com; img-src https://render.guildwars2.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -150,7 +150,7 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
 
 /* Handelsposten */
 .fortschritt.knapp { height: auto; min-height: 84px; padding-bottom: 10px; }
-.knapp p { flex-wrap: wrap; gap: 4px 12px; }
+.laufend { color: #a5abb3; font-weight: 600; margin: 14px 0 4px; }
 .angebote li { padding: 5px 0; }
 .angebote .n { hyphens: auto; overflow-wrap: anywhere; }
 .angebote small { display: block; color: #a5abb3; font-size: 13.5px; }
@@ -1734,7 +1734,7 @@ const ANGEBOTE = {  // sells und buys heißen sie in der API
   buys: {titel: ["Käufe", "Buying"], summe: ["geboten", "in orders"],
     bester: ["höchstes Gebot", "highest bid"], hinten: ["überboten um", "outbid by"]},
 };
-const JE_KARTE = {offen: 4, insgesamt: 5};  // der Rest auf Klick
+const JE_KARTE = 6;  // der Rest auf Klick
 let HANDEL = null, HANDEL_LAEDT = null;
 let HANDEL_UM = 0;  // da kam die letzte Antwort
 const ALLE_ANGEBOTE = new Set();
@@ -1760,8 +1760,11 @@ async function ladeHandel(key) {
   const [box, verkauf, verkauft, kauf, gekauft] = await Promise.all([hole("commerce/delivery", key),
     frage("current/sells"), frage("history/sells"), frage("current/buys"), frage("history/buys")]);
   const stand = {
-    zeit: new Date(), sells: angebote(verkauf, verkauft), buys: angebote(kauf, gekauft), preise: new Map(),
+    zeit: new Date(), preise: new Map(),
     geld: box.coins, stueck: box.items.reduce((summe, x) => summe + x.count, 0),
+    sells: {...angebote(verkauf, verkauft),
+      bereit: wertvollesZuerst(zusammen(nichtAbgeholt(verkauft, box.coins), e => e.item_id))},
+    buys: {...angebote(kauf, gekauft), bereit: wertvollesZuerst(ausDerBox(box.items, gekauft))},
   };
   await Promise.race([Promise.all(ladeDazu(stand)), warte(3000)]);  // hängt davon etwas, kommt es nach
   return stand;
@@ -1770,7 +1773,7 @@ async function ladeHandel(key) {
 // Marktpreise und Namen. Fehlt davon etwas, steht der Rest trotzdem da.
 function ladeDazu(stand) {
   const {sells, buys} = stand, laufend = [...sells.offen, ...buys.offen];
-  const alle = [...laufend, ...sells.erledigt, ...buys.erledigt];
+  const alle = [...laufend, ...sells.bereit, ...buys.bereit];
   return [
     oeffentlich("commerce/prices", laufend.map(r => r.id))
       .then(antwort => { stand.preise = new Map(antwort.map(p => [p.id, p])); }),
@@ -1782,16 +1785,47 @@ function ladeDazu(stand) {
 const zumAngebot = e => `${e.item_id} ${e.price} ${e.created}`;
 
 function angebote(offen, vorbei) {
-  const laufend = new Set(offen.map(zumAngebot)), laeuft = e => laufend.has(zumAngebot(e));
-  const jung = e => Date.now() - Date.parse(e.purchased) < TAG;
+  const laufend = new Set(offen.map(zumAngebot));
   const gekuerzt = eintraege => eintraege.length >= JE_ABFRAGE;
   return {
-    offen: zusammen([...offen, ...vorbei.filter(laeuft)], e => `${e.item_id} ${e.price}`),
-    erledigt: zusammen(vorbei.filter(e => !laeuft(e) && jung(e)), e => e.item_id),
+    offen: zusammen([...offen, ...vorbei.filter(e => laufend.has(zumAngebot(e)))], e => `${e.item_id} ${e.price}`),
     mehr: gekuerzt(offen),
     // Teilverkäufe von davor können fehlen, die API kennt nur 90 Tage
     ab: gekuerzt(vorbei) ? vorbei.at(-1).purchased : new Date(Date.now() - 90 * TAG).toISOString(),
   };
+}
+
+// Die API nennt nur den Betrag in der Abholbox, nicht wofür. Ergeben die neuesten Verkäufe ihn aufs Kupfer genau,
+// nehmen wir die. Sonst liegt wohl Geld aus einem zurückgezogenen Gebot darin, dann bleibt es beim Betrag.
+function nichtAbgeholt(verkauft, geld) {
+  if (!geld) return [];
+  let summe = 0;
+  const bis = verkauft.findIndex(({price, quantity}) => {
+    const preis = price * quantity;
+    summe += preis - Math.max(1, Math.round(preis / 10));  // 10 % Gebühr
+    return summe === geld;
+  });
+  return verkauft.slice(0, bis + 1);
+}
+
+const wertvollesZuerst = reihen => reihen.sort((a, b) => b.wert - a.wert);
+
+// Hier liegen auch zurückgezogene Verkäufe. Reichen die Käufe nicht für die Menge, ist der Preis unbekannt.
+function ausDerBox(stapel, gekauft) {
+  const mengen = new Map();
+  for (const {id, count} of stapel) mengen.set(id, (mengen.get(id) || 0) + count);
+  return [...mengen].map(([id, da]) => {
+    const preise = [];
+    let rest = da, wert = 0;
+    for (const e of gekauft) {
+      if (e.item_id !== id || rest <= 0) continue;
+      preise.push(e.price);
+      wert += e.price * Math.min(rest, e.quantity);
+      rest -= e.quantity;
+    }
+    const bekannt = rest <= 0;
+    return {id, preise: bekannt ? preise : [], wert: bekannt ? wert : Infinity, da, offen: 0};
+  });
 }
 
 // Eine Zeile je Schlüssel, die neueste Bewegung steht oben. da = schon verkauft oder gekauft, offen = noch nicht
@@ -1799,9 +1833,10 @@ function zusammen(eintraege, schluessel) {
   const reihen = new Map();
   for (const e of eintraege) {
     const {item_id: id, price, quantity, created, purchased} = e;
-    const r = reihen.get(schluessel(e)) || {id, preise: [], da: 0, offen: 0, seit: created, zuletzt: created};
+    const r = reihen.get(schluessel(e)) || {id, preise: [], wert: 0, da: 0, offen: 0, seit: created, zuletzt: created};
     reihen.set(schluessel(e), r);
     r.preise.push(price);
+    r.wert += price * quantity;
     r[purchased ? "da" : "offen"] += quantity;
     if (created < r.seit) r.seit = created;
     if ((purchased || created) > r.zuletzt) r.zuletzt = purchased || created;
@@ -1820,39 +1855,38 @@ function handel() {
 }
 
 function handelskarte(art) {
-  const {offen, erledigt, mehr} = HANDEL[art], alles = [...offen, ...erledigt];
-  const wert = offen.reduce((summe, r) => summe + r.preise[0] * r.offen, 0);
-  const reihen = ALLE_ANGEBOTE.has(art) || alles.length <= JE_KARTE.insgesamt + 1 ? alles  // nie nur eine verstecken
-    : [...offen.slice(0, JE_KARTE.offen), ...erledigt].slice(0, JE_KARTE.insgesamt);
+  const {bereit, offen, mehr} = HANDEL[art], {titel, summe} = ANGEBOTE[art];
+  const wert = offen.reduce((bisher, r) => bisher + r.preise[0] * r.offen, 0);
+  const alle = ALLE_ANGEBOTE.has(art) || bereit.length + offen.length <= JE_KARTE + 1;  // nie nur eine verstecken
+  const oben = alle ? bereit : bereit.slice(0, JE_KARTE - Math.min(offen.length, JE_KARTE / 2));
+  const unten = alle ? offen : offen.slice(0, JE_KARTE - oben.length);
+  const zeilen = reihen => el("ul", "zeilen angebote", reihen.map(r => handelszeile(art, r)));
   return [
-    kartenkopf(wort(ANGEBOTE[art].titel)),
+    kartenkopf(wort(titel)),
     el("div", "fortschritt knapp", el("p", "",
-      el("b", "", betrag(wert), mehr && "+", " ", el("span", "", wort(ANGEBOTE[art].summe))), abholbar(art))),
-    el("ul", "zeilen angebote", reihen.map(r => handelszeile(art, r))),
-    reihen.length < alles.length && alleZeigen(() => { ALLE_ANGEBOTE.add(art); }),
+      el("b", "", inDerBox(art), " ", el("span", "", T("abholbereit", "ready to pick up"))))),
+    oben.length > 0 && zeilen(oben),
+    offen.length > 0 && el("p", "laufend", betrag(wert), mehr && "+", " ", wort(summe)),
+    unten.length > 0 && zeilen(unten),
+    !alle && alleZeigen(() => { ALLE_ANGEBOTE.add(art); }),
   ];
 }
 
-function abholbar(art) {
-  const {geld, stueck} = HANDEL;
-  const was = art === "sells" ? geld > 0 && betrag(geld)
-    : stueck > 0 && T(`${zahl(stueck)} Stück`, `${zahl(stueck)} ${stueck === 1 ? "item" : "items"}`);
-  return was && el("span", "chip f", T(`${was} abholen`, `pick up ${was}`));
-}
+const inDerBox = art => art === "sells" ? betrag(HANDEL.geld)
+  : T(`${zahl(HANDEL.stueck)} Stück`, `${zahl(HANDEL.stueck)} ${HANDEL.stueck === 1 ? "item" : "items"}`);
 
 function handelszeile(art, r) {
   const x = NAMEN.get(String(r.id)), text = x ? wort(x.name) : String(r.id);
-  const dazu = r.offen ? marktlage(art, r) : wann(r.zuletzt);
+  const lage = r.offen > 0 && marktlage(art, r);
   return el("li", "", bild(x?.bild),
-    el("div", "n", mitFokus(link(text, wikiSuche(text)), `${art} ${r.id} ${r.offen ? r.preise[0] : "erledigt"}`),
-      el("small", "", spanne(r.preise), dazu && [" · ", dazu])),
+    el("div", "n", mitFokus(link(text, wikiSuche(text)), `${art} ${r.id} ${r.offen ? r.preise[0] : "bereit"}`),
+      r.preise.length > 0 && el("small", "", spanne(r.preise), lage && [" · ", lage])),
     el("em", r.offen ? "" : "gut", menge(art, r)));
 }
 
 function menge(art, {da, offen, seit}) {
-  const {ab} = HANDEL[art];
-  if (!offen) return `✓ ${zahl(da)}${Date.now() - Date.parse(ab) < TAG ? "+" : ""}`;
-  if (seit < ab) return T(`noch ${zahl(offen)}`, `${zahl(offen)} left`);
+  if (!offen) return `✓ ${zahl(da)}`;
+  if (seit < HANDEL[art].ab) return T(`noch ${zahl(offen)}`, `${zahl(offen)} left`);
   return `${zahl(da)} / ${zahl(da + offen)}`;
 }
 
@@ -1865,9 +1899,6 @@ function marktlage(art, {id, preise: [eigener]}) {
   return !auchVonMir && el("span", "achtung", `${wort(hinten)} ${preisText(abstand)}`);
 }
 
-// Fertiges ist höchstens einen Tag alt
-const wann = zeit => (new Date(zeit).getDate() === new Date().getDate() ? "" : T("gestern ", "yesterday "))
-  + uhrzeit(zeit);
 const betrag = k => k < 1e4 ? preisText(k) : gold(k);
 const spanne = preise =>
   [...new Set([Math.min(...preise), Math.max(...preise)].map(preisText))].join(T(" bis ", " to "));

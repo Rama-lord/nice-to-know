@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Nur das eigene Skript, nur Abfragen an die GW2-API -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fRuAvFo21n3dMiqwaMeMUHx83SJa3kfSpAQhwTvGrBo='; style-src 'sha256-g3+uPZWB+fh28iPWdUWH32dOy6Fd56CRfzYfm7igQdw='; connect-src https://api.guildwars2.com; img-src https://render.guildwars2.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PglHMPQmHwvbWjLRctUIzWRbCBxvc3m/0/e56z9U1FI='; style-src 'sha256-g3+uPZWB+fh28iPWdUWH32dOy6Fd56CRfzYfm7igQdw='; connect-src https://api.guildwars2.com; img-src https://render.guildwars2.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -1556,7 +1556,8 @@ const NOCH_DABEI = 5;  // Minuten nach dem Start
 const DANACH = 3;
 
 let RUNDE = null;  // null = automatisch: erst der Tag, nach der Belohnung die Woche
-let TERMINART = "boss", TERMIN = null, TERMINE_ALLE = false;
+let TERMINART = "boss";
+let TERMINE = {};  // je Art: gewaehlt = steht groß oben, alle = ganze Liste
 
 function letzterReset(art) {
   const {ab, alle} = RUNDEN[art];
@@ -1579,7 +1580,16 @@ function dauer(ms) {
       .filter(Boolean).join(" ");
 }
 
-const heute = () => zweiKarten(zieleKarte(), terminKarte());
+const heute = () => zweiKarten(zieleKarte(), terminKarte(TERMINART, terminKopf()));
+
+// Die Zeiten gelten für alle, dafür braucht es keinen Key
+function ohneKey() {
+  const karten = zweiKarten(...Object.entries(TERMINARTEN).map(([art, name]) =>
+    terminKarte(art, kartenkopf(wort(name)))));
+  karten.classList.add("lang");
+  return karten;
+}
+
 const zweiKarten = (...karten) => el("div", "karten", karten.map(karte => el("section", "kasten", karte)));
 const kartenkopf = (titel, ...rest) => el("div", "kartenkopf", el("h3", "", titel), rest);
 const allesErledigt = () => el("div", "fortschritt",
@@ -1671,65 +1681,70 @@ function ladeZiele() {
 }
 
 function erledigtes() {
-  const {konto, bosse, truhen} = A.heute;
+  const {konto, bosse, truhen} = A?.heute || {};
   return new Set(konto && giltNoch("taeglich") ? [...bosse || [], ...truhen || []] : []);
 }
 
-function termine() {
-  const minute = Date.now() / MINUTE % 1440, {konto} = A.heute, weg = erledigtes();
+function termine(art) {
+  const minute = Date.now() / MINUTE % 1440, konto = A?.heute.konto, weg = erledigtes();
   const bis = start => (start - minute + NOCH_DABEI + 1440) % 1440 - NOCH_DABEI;  // negativ = läuft schon
   const zugang = konto?.access && zugangAus(konto.access);
-  return D.heute.termine.filter(t => t.art === TERMINART && !weg.has(t.id) && (!t.dlc || !zugang || zugang.has(t.dlc)))
+  return D.heute.termine.filter(t => t.art === art && !weg.has(t.id) && (!t.dlc || !zugang || zugang.has(t.dlc)))
     .map(t => ({...t, in: Math.min(...t.start.map(bis))})).sort((a, b) => a.in - b.in);
 }
 
-function terminKarte() {
+function terminKopf() {
   const namen = Object.entries(TERMINARTEN).map(([art, name]) => [art, wort(name)]);
-  const kopf = kartenkopf(T("Als Nächstes", "Up next"), wahl(namen, TERMINART, art => {
+  return kartenkopf(T("Als Nächstes", "Up next"), wahl(namen, TERMINART, art => {
     TERMINART = art;
-    TERMIN = null;
-    TERMINE_ALLE = false;
+    TERMINE[art] = {};
   }));
-  if (kommtNoch("konto", "bosse", "truhen")) return [kopf, el("p", "leer fortschritt", laedtText())];
-  if (TERMIN?.bis < Date.now()) TERMIN = null;  // vorbei
-  const liste = termine(), erster = liste.find(t => t.name[1] === TERMIN?.name) || liste[0];
+}
+
+function terminKarte(art, kopf) {
+  if (A && kommtNoch("konto", "bosse", "truhen")) return [kopf, el("p", "leer fortschritt", laedtText())];
+  const stand = TERMINE[art] ??= {};
+  if (stand.gewaehlt?.bis < Date.now()) stand.gewaehlt = null;  // vorbei
+  const liste = termine(art), erster = liste.find(t => t.name[1] === stand.gewaehlt?.name) || liste[0];
   if (!erster) return [kopf, allesErledigt()];
   const rest = liste.filter(t => t !== erster);
   return [
     kopf, grosserTermin(erster),
-    el("div", "zeilen", rest.slice(0, TERMINE_ALLE ? rest.length : DANACH).map(terminZeile)),
-    !TERMINE_ALLE && rest.length > DANACH && alleZeigen(() => { TERMINE_ALLE = true; }),
+    el("div", "zeilen", rest.slice(0, stand.alle ? rest.length : DANACH).map(terminZeile)),
+    !stand.alle && rest.length > DANACH && mitFokus(alleZeigen(() => { stand.alle = true; }), `alle ${art}`),
   ];
 }
 
 function grosserTermin(t) {
   const wp = knopf("wp", () => navigator.clipboard.writeText(t.wp).then(() => fuelle(wp, "✓"), () => fuelle(wp, "✗")),
     bild(D.heute.wegpunkt));
-  mit(mitFokus(wp, "wp"), {title: T("Wegpunkt für den Chat kopieren", "Copy waypoint for chat"),
+  mit(mitFokus(wp, `wp ${t.art}`), {title: T("Wegpunkt für den Chat kopieren", "Copy waypoint for chat"),
     "aria-label": T("Wegpunkt kopieren", "Copy waypoint")});
   return el("div", "gross", bild(t.bild), el("div", "wo",
     t.in <= 0 ? el("span", "wann jetzt", T("läuft", "now")) : el("span", "wann", `in ${dauer(t.in * MINUTE)}`),
-    el("strong", "", mitFokus(link(wort(t.name), seite(t.seite)), "termin")),
-    el("small", "", mitFokus(nameLink(t.karte), "karte"))), wp);
+    el("strong", "", mitFokus(link(wort(t.name), seite(t.seite)), `termin ${t.art}`)),
+    el("small", "", mitFokus(nameLink(t.karte), `karte ${t.art}`))), wp);
 }
 
 const uhrzeit = zeit => new Date(zeit).toLocaleTimeString(region(), {hour: "2-digit", minute: "2-digit"});
 
 function terminZeile(t) {
-  const waehle = waehler(() => { TERMIN = {name: t.name[1], bis: Date.now() + (t.in + NOCH_DABEI) * MINUTE}; });
+  const waehle = waehler(() => {
+    TERMINE[t.art].gewaehlt = {name: t.name[1], bis: Date.now() + (t.in + NOCH_DABEI) * MINUTE};
+  });
   return mitFokus(knopf("", waehle, bild(t.bild), el("span", "n", wort(t.name)),
     el("em", "", t.in <= 0 ? T("läuft", "now") : uhrzeit(Date.now() + t.in * MINUTE))), t.name[1]);
 }
 
 function zeichneKarten() {
   const karten = document.querySelector(".karten"), fokus = document.activeElement?.dataset.f;
-  if (!A || !karten) return;
-  karten.replaceWith(ansicht().inhalt());
+  if (!karten) return;
+  karten.replaceWith(A ? ansicht().inhalt() : ohneKey());
   if (fokus) document.querySelector(`.karten [data-f="${CSS.escape(fokus)}"]`)?.focus({preventScroll: true});
 }
 
 // läuft alle 30 s
-const zeichneHeute = () => ansicht().id === "heute" && zeichneKarten();
+const zeichneHeute = () => (!A || ansicht().id === "heute") && zeichneKarten();
 
 // --- Handelsposten ---
 // Lädt jede Minute neu, solange man zusieht. Gespeichert wird davon nichts.
@@ -2313,7 +2328,7 @@ function zeichneStand() {
 function zeichne() {
   zeichneStand();
   $("titel").textContent = A ? wort(ansicht().titel) : "Nice to know";
-  if (!A) return fuelle($("inhalt"));
+  if (!A) return fuelle($("inhalt"), ohneKey());
 
   const wege = [...document.querySelectorAll(".weg[open]")].map(weg => weg.dataset.weg);
   const marke = document.activeElement?.id === "suche" && [$("suche").selectionStart, $("suche").selectionEnd];
@@ -2414,6 +2429,7 @@ function brichAb(e) {
 
 function vergissAccount() {
   A = KEY = ERF = null;
+  TERMINE = {};
   WONACH = "";
   ALLE_FUNDE = false;
   HANDEL = HANDEL_LAEDT = null;

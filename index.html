@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Nur das eigene Skript, nur Abfragen an die GW2-API -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-96dQ4ukfFXCWf9fEXSUlKFhE+m35+koTr023MOra5k4='; style-src 'sha256-Qex0a+lH4Q7pmerR1WcXUJagAiJm/ooQZyrA9buXxuM='; connect-src https://api.guildwars2.com; img-src https://render.guildwars2.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fRuAvFo21n3dMiqwaMeMUHx83SJa3kfSpAQhwTvGrBo='; style-src 'sha256-g3+uPZWB+fh28iPWdUWH32dOy6Fd56CRfzYfm7igQdw='; connect-src https://api.guildwars2.com; img-src https://render.guildwars2.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -156,6 +156,11 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
 .angebote small { display: block; color: #a5abb3; font-size: 13.5px; }
 .angebote .gut { color: #43b581; }
 .angebote .achtung { color: #f0c667; }
+.karten .breit { grid-column: 1 / -1; min-height: 0; }
+/* genau unter den beiden Karten darüber */
+.spalten { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 352px), 1fr)); gap: 12px 68px; }
+.spalten .leer { padding-top: 8px; }
+.spalten + .mehr { margin-top: 14px; }
 
 /* Wo liegt mein …? */
 #wonach { width: 100%; font-size: 17px; border-radius: 12px; padding: 13px 16px; margin-bottom: 12px; }
@@ -1729,9 +1734,9 @@ const zeichneHeute = () => ansicht().id === "heute" && zeichneKarten();
 // --- Handelsposten ---
 // Lädt jede Minute neu, solange man zusieht. Gespeichert wird davon nichts.
 const ANGEBOTE = {  // sells und buys heißen sie in der API
-  sells: {titel: ["Verkäufe", "Selling"], summe: ["im Verkauf", "for sale"],
+  sells: {titel: ["Verkäufe", "Selling"], summe: ["im Verkauf", "for sale"], vorbei: ["eingenommen", "earned"],
     bester: ["bester Preis", "best price"], hinten: ["unterboten um", "undercut by"]},
-  buys: {titel: ["Käufe", "Buying"], summe: ["geboten", "in orders"],
+  buys: {titel: ["Käufe", "Buying"], summe: ["geboten", "in orders"], vorbei: ["ausgegeben", "spent"],
     bester: ["höchstes Gebot", "highest bid"], hinten: ["überboten um", "outbid by"]},
 };
 const JE_KARTE = 6;  // der Rest auf Klick
@@ -1749,6 +1754,7 @@ async function frischeHandel() {
   HANDEL_LAEDT = null;
   HANDEL_UM = Date.now();
   HANDEL = neu || {...HANDEL, fehler: true};  // der letzte Stand bleibt mit seiner Uhrzeit stehen
+  if (neu) schreibeFort(neu);
   zeichneStand();
   zeichneHandel();
 }
@@ -1788,6 +1794,7 @@ function angebote(offen, vorbei) {
   const laufend = new Set(offen.map(zumAngebot));
   const gekuerzt = eintraege => eintraege.length >= JE_ABFRAGE;
   return {
+    vorbei,
     offen: zusammen([...offen, ...vorbei.filter(e => laufend.has(zumAngebot(e)))], e => `${e.item_id} ${e.price}`),
     mehr: gekuerzt(offen),
     // Teilverkäufe von davor können fehlen, die API kennt nur 90 Tage
@@ -1844,12 +1851,15 @@ function zusammen(eintraege, schluessel) {
   return [...reihen.values()].sort((a, b) => b.zuletzt.localeCompare(a.zuletzt));
 }
 
+const keineAntwort = () => T("Gerade keine Antwort, neuer Versuch in einer Minute.",
+  "No response, trying again in a minute.");
+
 function handel() {
   if (!A.rechte.includes("tradingpost")) return ohneRecht("tradingpost");
   if (!HANDEL) return el("div", "karten", laedtNoch());
-  if (!HANDEL.zeit) return el("div", "karten",
-    hinweis("Gerade keine Antwort, neuer Versuch in einer Minute.", "No response, trying again in a minute."));
+  if (!HANDEL.zeit) return el("div", "karten", el("section", "kasten leer", keineAntwort()));
   const karten = zweiKarten(handelskarte("sells"), handelskarte("buys"));
+  karten.append(el("section", "kasten breit", bilanzkarte()));
   karten.classList.toggle("lang", ALLE_ANGEBOTE.size > 0);
   return karten;
 }
@@ -1872,16 +1882,19 @@ function handelskarte(art) {
   ];
 }
 
-const inDerBox = art => art === "sells" ? betrag(HANDEL.geld)
-  : T(`${zahl(HANDEL.stueck)} Stück`, `${zahl(HANDEL.stueck)} ${HANDEL.stueck === 1 ? "item" : "items"}`);
+const stueck = n => T(`${zahl(n)} Stück`, `${zahl(n)} ${n === 1 ? "item" : "items"}`);
+const inDerBox = art => art === "sells" ? betrag(HANDEL.geld) : stueck(HANDEL.stueck);
 
 function handelszeile(art, r) {
-  const x = NAMEN.get(String(r.id)), text = x ? wort(x.name) : String(r.id);
   const lage = r.offen > 0 && marktlage(art, r);
-  return el("li", "", bild(x?.bild),
-    el("div", "n", mitFokus(link(text, wikiSuche(text)), `${art} ${r.id} ${r.offen ? r.preise[0] : "bereit"}`),
-      r.preise.length > 0 && el("small", "", spanne(r.preise), lage && [" · ", lage])),
+  return el("li", "", ware(r.id, `${art} ${r.id} ${r.offen ? r.preise[0] : "bereit"}`,
+    r.preise.length > 0 && el("small", "", spanne(r.preise), lage && [" · ", lage])),
     el("em", r.offen ? "" : "gut", menge(art, r)));
+}
+
+function ware(id, fokus, klein) {
+  const x = NAMEN.get(String(id)), text = x ? wort(x.name) : String(id);
+  return [bild(x?.bild), el("div", "n", mitFokus(link(text, wikiSuche(text)), fokus), klein)];
 }
 
 function menge(art, {da, offen, seit}) {
@@ -1908,6 +1921,101 @@ function preisText(k) {
   const einheiten = [[Math.floor(k / 1e4), "g"], [Math.floor(k / 100) % 100, "s"], [k % 100, "c"]];
   const erste = einheiten.findIndex(([n]) => n > 0);
   return einheiten.slice(erste, erste + 2).filter(([n]) => n > 0).map(([n, art]) => zahl(n) + art).join(" ") || "0g";
+}
+
+// --- Bilanz ---
+const ZEITRAEUME = [7, 30, 90];  // Tage, weiter zurück geht die API nicht
+let ZEITRAUM = 30, EINZELN = false;
+let VERLAUF = {};  // fertige Geschäfte unter sells und buys, lückenlos, das neueste zuerst
+
+const beginn = () => new Date(Date.now() - ZEITRAUM * TAG).toISOString();
+const reichtZurueck = ({eintraege, bisEnde}) => bisEnde || eintraege.at(-1).purchased < beginn();
+
+// null, wenn beide nichts gemeinsam haben. Dann fehlt etwas dazwischen.
+function vereine(a, b) {
+  const alle = new Map([...a, ...b].map(e => [e.id, e]));
+  return alle.size === a.length + b.length ? null
+    : [...alle.values()].sort((x, y) => y.purchased.localeCompare(x.purchased));
+}
+
+function schreibeFort(stand) {
+  for (const art of Object.keys(ANGEBOTE)) {
+    const buch = VERLAUF[art], {vorbei} = stand[art], eintraege = buch && vereine(buch.eintraege, vorbei);
+    if (eintraege) buch.eintraege = eintraege;
+    else VERLAUF[art] = {eintraege: vorbei, bisEnde: vorbei.length < JE_ABFRAGE};
+  }
+  ladeVerlauf();
+}
+
+const ladeVerlauf = () => Object.keys(VERLAUF).forEach(ladeAeltere);
+
+async function ladeAeltere(art) {
+  const buch = VERLAUF[art];
+  if (buch.laedt || reichtZurueck(buch)) return;
+  Object.assign(buch, {laedt: true, fehler: false});
+  try {
+    while (!reichtZurueck(buch)) {
+      // Mindestens 20 bekannte Geschäfte fragt jede Seite mit ab. Kommt keins davon vor, fehlt etwas dazwischen.
+      const da = buch.eintraege.length, nummer = Math.ceil(da / JE_ABFRAGE), je = Math.floor((da - 20) / nummer);
+      const seite = await hole(`commerce/transactions/history/${art}?page_size=${je}&page=${nummer}`, KEY);
+      if (VERLAUF[art] !== buch) return;  // Key gewechselt oder neu begonnen
+      const eintraege = vereine(buch.eintraege, seite), bisEnde = seite.length < je;
+      const nichtsNeues = eintraege?.length === buch.eintraege.length && !bisEnde;
+      if (!eintraege || nichtsNeues) throw new Error("Die Seite schließt nicht an");
+      Object.assign(buch, {eintraege, bisEnde});
+    }
+  } catch {
+    buch.fehler = true;
+  }
+  buch.laedt = false;
+  zeichneHandel();
+}
+
+const gesamt = reihen => Math.round(reihen.reduce((bisher, r) => bisher + r.wert, 0));
+
+function umsatz(art) {
+  const ab = beginn(), bleibt = art === "sells" ? 0.85 : 1;  // 15 % Gebühr
+  const reihen = wertvollesZuerst(zusammen(VERLAUF[art].eintraege.filter(e => e.purchased >= ab), e => e.item_id))
+    .map(r => ({...r, wert: r.wert * bleibt}));
+  const summe = gesamt(reihen);
+  return {art, reihen, summe, text: `${betrag(summe)} ${wort(ANGEBOTE[art].vorbei)}`,
+    oben: reihen.length > JE_KARTE + 1 ? reihen.slice(0, JE_KARTE) : reihen};
+}
+
+function bilanzkarte() {
+  const kopf = kartenkopf(T("Bilanz", "Balance"),
+    wahl(ZEITRAEUME.map(n => [n, T(`${n} Tage`, `${n} days`)]), ZEITRAUM, n => {
+      ZEITRAUM = n;
+      ladeVerlauf();
+    }));
+  const buecher = Object.values(VERLAUF);
+  if (!buecher.every(reichtZurueck))
+    return [kopf, el("p", "leer fortschritt", buecher.some(b => b.fehler) ? keineAntwort() : laedtText())];
+  const rein = umsatz("sells"), raus = umsatz("buys"), plus = rein.summe - raus.summe;
+  const etwas = rein.summe + raus.summe > 0, offen = EINZELN && etwas;
+  holeFehlende([...rein.oben, ...raus.oben].map(r => r.id));
+  return [
+    kopf,
+    el("div", "fortschritt knapp",
+      el("p", "", el("b", plus > 0 ? "fertig" : "", plus > 0 && "+", plus < 0 && "−", betrag(Math.abs(plus)))),
+      !offen && el("p", "", rein.text, " · ", raus.text)),
+    offen && el("div", "spalten", [rein, raus].map(postenliste)),
+    etwas && mitFokus(knopf("mehr", waehler(() => { EINZELN = !EINZELN; }),
+      EINZELN ? T("Weniger zeigen", "Show less") : T("Einzelheiten", "Details")), "einzeln"),
+  ];
+}
+
+function holeFehlende(ids) {
+  const neu = ids.filter(id => !NAMEN.has(String(id)));
+  if (neu.length) holeNamen(neu).then(zeichneHandel, () => {});  // sonst beim nächsten Mal
+}
+
+function postenliste({art, reihen, oben, text}) {
+  const rest = reihen.slice(oben.length);
+  const zeile = r => el("li", "", ware(r.id, `bilanz ${art} ${r.id}`, el("small", "", stueck(r.da))),
+    el("em", "", betrag(Math.round(r.wert))));
+  return el("div", "", el("p", "laufend", text), el("ul", "zeilen angebote", oben.map(zeile)),
+    rest.length > 0 && el("p", "leer", `${zahl(rest.length)} ${T("weitere", "more")} · ${betrag(gesamt(rest))}`));
 }
 
 // --- Hall of Monuments ---
@@ -2310,6 +2418,8 @@ function vergissAccount() {
   ALLE_FUNDE = false;
   HANDEL = HANDEL_LAEDT = null;
   HANDEL_UM = 0;
+  VERLAUF = {};
+  EINZELN = false;
   ALLE_ANGEBOTE.clear();
   zeige();
 }

@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <!-- Nur das eigene Skript, nur Abfragen an die GW2-API -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PglHMPQmHwvbWjLRctUIzWRbCBxvc3m/0/e56z9U1FI='; style-src 'sha256-g3+uPZWB+fh28iPWdUWH32dOy6Fd56CRfzYfm7igQdw='; connect-src https://api.guildwars2.com; img-src https://render.guildwars2.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PglHMPQmHwvbWjLRctUIzWRbCBxvc3m/0/e56z9U1FI='; style-src 'sha256-TvoNpg1j7vosNCpA4at7j0tczyD+3WDSar1haxgy76o='; connect-src https://api.guildwars2.com; img-src https://render.guildwars2.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>Nice to know · Guild Wars 2</title>
+<link rel="icon" href="https://render.guildwars2.com/file/5A4E663071250EC72668C09E3C082E595A380BF7/528724.png">
 <style>
 /* Gemeinsam für beide Seiten */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: #1e1f22; color: #f2f3f5; font: 15px/1.4 system-ui, "Segoe UI", Inter, sans-serif; }
+button, input { font-family: inherit; }
 main { position: relative; max-width: 1240px; margin: 0 auto; padding: 28px 20px 40px; }
 html[lang=de] [data-l=en], html[lang=en] [data-l=de] { display: none; }
 a { color: inherit; text-decoration: none; }
@@ -32,7 +34,7 @@ a:hover { text-decoration: underline; }
 /* Titel und Events */
 .titel { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px 40px;
   margin-bottom: 26px; }
-h1 { font-size: 30px; font-weight: 750; letter-spacing: -0.3px; }
+h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.3px; }
 .stand { color: #b5bac1; margin-top: 4px; }
 .stand b { color: #f2f3f5; font-weight: 650; }
 #events { max-width: 520px; max-height: 40vh; overflow: auto; border-left: 2px solid #e8b64c; padding-left: 14px; }
@@ -58,6 +60,7 @@ h1 { font-size: 30px; font-weight: 750; letter-spacing: -0.3px; }
 .zeile { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .zeile input { flex: 1 1 380px; background: #1e1f22; border: 1px solid #3a3c42; border-radius: 8px; color: #f2f3f5;
   padding: 9px 11px; font: 14px ui-monospace, Consolas, monospace; }
+@media (pointer: coarse) { .zeile input { font-size: 16px; } }  /* sonst zoomt das iPhone hinein */
 .zeile button { background: #e8b64c; color: #1e1f22; border: 0; border-radius: 8px; padding: 9px 18px;
   font-weight: 700; cursor: pointer; }
 .zeile button:disabled { opacity: .6; cursor: wait; }
@@ -81,12 +84,13 @@ ul { list-style: none; }
 .kasten { background: #2b2d31; border-radius: 16px; padding: 20px 24px; }
 input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: #fff; border: 1px solid #3f4248;
   border-radius: 8px; padding: 9px 11px; font-size: 14px; }
+@media (pointer: coarse) { input[type=search] { font-size: 16px; } }
 
 /* Menü links, Inhalt rechts */
 .seite { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 24px; align-items: start; }
 .menue { position: sticky; top: 20px; display: grid; gap: 4px; }
-.menue a { color: #a5abb3; font-weight: 600; font-size: 15px; padding: 9px 14px; border-radius: 10px; }
-.menue a:hover { color: #fff; text-decoration: none; }
+.menue a { color: #a5abb3; font-weight: 600; font-size: 15px; padding: 9px 14px; border-radius: 10px;
+  text-decoration: none; }
 .menue a.an { color: #fff; background: #2b2d31; }
 
 /* Bausteine */
@@ -103,7 +107,6 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
 .chip.f { background: #1f4632; color: #7fd8a8; }
 .weg > summary, .fuss > a, .mehr { cursor: pointer; color: #a5abb3; font-size: 13.5px; font-weight: 600;
   background: none; border: 0; padding: 6px 0; font-family: inherit; }
-.weg > summary:hover, .fuss > a:hover, .mehr:hover { color: #fff; }
 .leer { color: #a5abb3; }
 
 /* Heute und Hall of Monuments */
@@ -138,11 +141,9 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
 .gross small { font-size: 14px; }
 .gross .wp { background: #1e1f22; border: 0; border-radius: 99px; cursor: pointer; width: 40px; height: 40px;
   flex: none; color: #dbdee1; font: inherit; display: grid; place-items: center; }
-.gross .wp:hover { background: #3f4248; }
 .gross .wp .i { width: 26px; height: 26px; border-radius: 0; background: none; }
 .zeilen li, .zeilen button { display: flex; align-items: center; gap: 14px; min-height: 52px; width: 100%; }
 .zeilen button { background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.zeilen button:hover .n { color: #fff; text-decoration: underline; }
 .zeilen .n { flex: 1; min-width: 0; line-height: 1.3; }
 .zeilen .kreis { width: 20px; height: 20px; border: 2px solid #5a5f67; border-radius: 99px; flex: none; }
 .zeilen .kreis.voll { background: #43b581; border-color: #43b581; }
@@ -193,7 +194,6 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
 .reihe > [data-auf] { display: grid; grid-template-columns: 40px minmax(0, 340px) minmax(0, 1fr) 48px; gap: 14px;
   align-items: center; width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left;
   padding: 9px 0; cursor: pointer; }
-.reihe > [data-auf]:hover strong { text-decoration: underline; }
 .reihe .p { text-align: right; color: #fff; font-weight: 600; }
 .stern { background: none; border: 0; color: #7d848d; font-size: 21px; line-height: 1; cursor: pointer; padding: 4px; }
 .stern.an { color: #e8b64c; }
@@ -231,6 +231,12 @@ input[type=search] { flex: 1 1 300px; min-width: 0; background: #1e1f22; color: 
 .erf .r { text-align: right; color: #b9bfc6; font-size: 14px; }
 .erf .t strong { font-weight: 600; }
 
+@media (hover: hover) {  /* am Handy bliebe nach dem Antippen eine andere Zeile markiert */
+  .menue a:hover, .weg > summary:hover, .fuss > a:hover, .mehr:hover { color: #fff; }
+  .gross .wp:hover { background: #3f4248; }
+  .zeilen button:hover .n { color: #fff; text-decoration: underline; }
+  .reihe > [data-auf]:hover strong { text-decoration: underline; }
+}
 @media (max-width: 900px) {  /* Menü nach oben */
   .seite { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .menue { display: flex; top: 0; z-index: 1; background: #1e1f22; margin: 0 -20px; padding: 8px 20px; }
